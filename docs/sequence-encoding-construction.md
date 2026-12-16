@@ -3,7 +3,8 @@
 **Status:** the byte-level encoding the signed-sequences upgrade design left `OUTLINED`, resolved and **driven in
 two independent implementations**. ⇒ **This document is what `abci/rnk/sequence_encoding_vector.json` names in
 its `sourceDocument` field**, and it is the *"single committed encoding artifact"* the upgrade specification
-§15.2 and §2.7 require. Every digest in that artifact is transcribed from the tables below, never regenerated —
+§15.2 and §2.7 require. Every version-1 digest in that artifact is transcribed from the tables below, never
+regenerated (revision 5's version-2 cases are generated, as its section states) —
 so a digest that appears to have moved is a finding rather than a value to update, and this file is the reference
 it would have moved *from*.
 ⚠⚠ **READ THE BANNERS BELOW BEFORE ANY NUMBER IN THIS FILE** — the relocation note first, then revision 3, then
@@ -28,6 +29,100 @@ reviews, probe trees, comparison scripts and second-party encoders behind §6: �
 repository, so none of them is cited by path** — where one established something, this file says what it
 established and at what strength. **§6.1 and §6.4 are where that reckoning lives**, and §6.4 is the one to read
 before trusting that any number here can be re-derived by running something.
+
+## Revision 5, 2026-10-27: the version-2 certificate, one slice of a source block
+
+This revision adds a certificate version and moves no version-1 byte: every case above, and every
+version-1 entry of the vector, is unchanged. The rule it serves is `source_blocks_certified_in_slices`
+(ADR-011): a source block too large for one sequence number is certified in slices, each slice its own
+number under a version-2 certificate.
+
+**The preimage, 168 bytes.** The version-1 layout of section 3.5 under the tag `rnk.seqcert.v2` (14 raw
+ASCII bytes, `0x726e6b2e736571636572742e7632`), followed by three fields:
+
+| offset | field | width |
+|---:|---|---:|
+| 159 | `SliceIndex`, the slice's position in its block from 0 | 4, big-endian |
+| 163 | `LastSlice`, `0x00` or `0x01`, the slice closes its block | 1 |
+| 164 | `FirstLogOffset`, the block-global index of the slice's first log | 4, big-endian |
+
+The stored record is the preimage followed by the 65-byte signature, 233 bytes; length and tag together
+name the version, and a record whose length and tag disagree, or whose flag byte is not `0x00` or `0x01`,
+is malformed. The certificate is signed over `keccak256(preimage)` exactly as version 1 is.
+
+**Validity.** A version-2 certificate is present (`Kind` `0x01`); `SliceIndex` 0 implies `FirstLogOffset`
+0; a slice is not both index 0 and last (a one-slice block is version 1); and `FirstLogOffset +
+LogCount <= 2^32`. A version-1 certificate means one slice: index 0, last, offset 0. For the slices
+`k = 0 .. n-1` of one block, `FirstLogOffset[k+1] = FirstLogOffset[k] + LogCount[k]`, and the block's log
+total is the last slice's offset plus its count. The logs tree of a slice is the slice's own, with the
+slice's own sequence number in every leaf (section 3.2 unchanged); `FirstLogOffset` enters no fold.
+
+**The block encoding.** Inside a block a certificate is an RLP list: the twelve version-1 items, then the
+tail `Version`, `SliceIndex`, `LastSlice` (RLP `0x80` or `0x01`), `FirstLogOffset`, written up to the
+last non-zero item and nowhere else. A version-1 certificate writes no tail, so its encoding is the one
+this document has always described; a version-2 certificate writes `Version` 2 and the slice fields as
+far as the last non-zero one. Any other encoding of the same values (an explicit zero tail) is refused.
+The widest encoding of either version, every field at its type's maximum, is 238 bytes.
+
+**The vector, and where these values come from.** Unlike the version-1 cases, the version-2 cases are
+generated, by builders in `sequence_encoding_vector_sliced_test.go` that assemble the preimage from the
+table above and the block encoding from an explicit RLP item list, not from either side's production
+encoder; the production code is then held to them. The certificates are entries of the vector's
+`certificates[]` array named `cert-sliced/...` and carrying `version` `"2"`, `sliceIndex`, `lastSlice`
+and `firstLogOffset` beside the version-1 fields, and each carries its content: `receipts`, in the
+flatten cases' shape, and `leafHashes`, built from the leaf and node layout above by the same builders,
+whose root is the entry's `logsRoot` and whose count is its `logCount`. The signature is over that root,
+so an entry pins content to root to signature and both sides' production of all three can be held to it
+(amended 2026-11-05: until then the version-2 entries carried placeholder roots). The other version-2
+cases are under `slicedCertificates`, and the file's `slicedCaseShapes` header states every case's
+fields. Regenerate, as a deliberate format change only, with:
+
+```
+RNK_REGENERATE_SLICED_ENCODING_VECTOR=1 go test ./abci/rnk -count=1 -run '^TestTheSlicedCertificateEncodesAsTheVectorSays$'
+```
+
+The certificates (all signed by the vector's published test key, key id 7, network 1597):
+
+| case | seq | version | index | last | offset | logs | certDigest |
+|---|---:|---:|---:|---|---:|---:|---|
+| `cert-sliced/three-slices-of-one-block/0` | 201 | 2 | 0 | false | 0 | 3 | `0xe371dc9f97bbc009f23f90f5bcf08d42b43e445cbb53923c7bf292371ab10829` |
+| `cert-sliced/three-slices-of-one-block/1` | 202 | 2 | 1 | false | 3 | 2 | `0x57a440fbc1d4c82d7fe0c08c3d7f079957d331af500ada9779d3afe04f33b890` |
+| `cert-sliced/three-slices-of-one-block/2` | 203 | 2 | 2 | true | 5 | 4 | `0x63661d6185a34c65f9f8d005c0fd84dae2ca0696f6236b83d9f6bdbd62641cf1` |
+| `cert-sliced/three-slices-interleaved-with-another-chain/0` | 301 | 2 | 0 | false | 0 | 3 | `0x2d18cad1dee4c4657b951ee344f114e06a2df38f7c0a61715a387a5bcc76d114` |
+| `cert-sliced/three-slices-interleaved-with-another-chain/1` | 302 | 1 | - | - | - | 1 | `0x8260e2b834456f2a024536acbd84bf544143515e889219aee4aa894450dce979` |
+| `cert-sliced/three-slices-interleaved-with-another-chain/2` | 303 | 2 | 1 | false | 3 | 2 | `0x47a7a132c0a7ccb5d39e733524a3a41cd7082b9bd59e3b9173d7b4a8339e4c3f` |
+| `cert-sliced/three-slices-interleaved-with-another-chain/3` | 304 | 1 | - | - | - | 2 | `0x0f76aca8b78a7d43812ca678223f843db51fc6ea9803881f0cf7b57e19354e82` |
+| `cert-sliced/three-slices-interleaved-with-another-chain/4` | 305 | 2 | 2 | true | 5 | 4 | `0xbe41a7037f64d2fb5dda64bae17414859b3f635faab16741345c942989fa5992` |
+| `cert-sliced/log-less-first-slice/0` | 401 | 2 | 0 | false | 0 | 0 | `0x7ae316819e9327d15c352d45e9ae84cc5971cc4e32faca8dc7cd72b1a862b2b3` |
+| `cert-sliced/log-less-first-slice/1` | 402 | 2 | 1 | true | 0 | 2 | `0x0449172a038ffa85fc86257e3a169a88c35962031f6f85c6336f705cd3c2769e` |
+
+The signature cases sign `cert-sliced/three-slices-of-one-block/1`:
+
+| case | verdict | reason |
+|---|---|---|
+| `sig-v2/middle-slice-valid` | VALID | - |
+| `sig-v2/middle-slice-recovery-id-in-the-27-28-convention` | INVALID | signature_encoding |
+| `sig-v2/middle-slice-recovery-id-flipped` | INVALID | signature |
+
+The block encodings:
+
+| case | bytes | decode | cert_wellformed |
+|---|---:|---|---|
+| `encoding/first-slice-canonical` | 188 | ok | ok |
+| `encoding/widest-v2` | 238 | ok | refused |
+| `encoding/v1-explicit-zero-tail` | 187 | refused | - |
+| `encoding/version-0-with-offset` | 190 | ok | refused |
+| `encoding/version-1` | 187 | ok | refused |
+
+The malformed stored records, each refused before any signature is read:
+
+| case | why |
+|---|---|
+| `record/v2-tag-at-v1-length` | 224 bytes under the version-2 tag. |
+| `record/v1-tag-at-v2-length` | 233 bytes under the version-1 tag. |
+| `record/last-slice-byte-0x02` | The flag byte, offset 163, is 0x00 or 0x01. |
+| `record/first-slice-flagged-last` | SliceIndex 0 with LastSlice 1: a one-slice block is version 1. |
+| `record/offset-at-index-0` | A first slice at a non-zero offset. |
 
 ## ⚠ RELOCATED INTO THE REPOSITORY, 2026-08-26 — NO DIGEST MOVED, AND THIS IS NOT A NEW REVISION
 
@@ -579,7 +674,7 @@ mismatch.
 therefore needs the classification discipline: **trigger class block-bytes ⇒ Class 1 ⇒ a REJECT is unanimous and
 safe.** ⚠ **And it should get no `FinalizeBlock` half** — like the arity and continuity rules it cannot fire on an honest
 node, so the prevote-time REJECT is the whole of its value, while a `FinalizeBlock` error is fatal post-commit on
-the blocksync path. That asymmetry is the repository's own, recorded in the root `CLAUDE.md`'s Invariants section
+the blocksync path. That asymmetry is the repository's own, recorded in `abci/rnk/docs/consensus-check-placement.md`
 and in `abci/rnk/docs/adr/adr-002-sequencer-outage-liveness.md`; the upgrade specification §8.1 states the same.
 
 ---

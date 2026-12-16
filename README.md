@@ -11,15 +11,15 @@ if both sides read the *same* artifact.
 
 | path | what it pins |
 |---|---|
-| `vectors/sequence-encoding-vector.json` | the byte-level construction of a sequence certificate: leaf and node preimages, Merkle roots, audit-path serialisation, the certificate preimage, and one signature case |
+| `vectors/sequence-encoding-vector.json` | the byte-level construction of a sequence certificate: leaf and node preimages, Merkle roots, audit-path serialisation, the certificate preimage, and one signature case; from schema v2 also the certificate of one slice of a source block split across several sequence numbers (the version-1 cases are unchanged) |
 | `docs/sequence-encoding-construction.md` | the construction's derivation — every digest above, case by case, with the reasoning and the departures from RFC 6962 |
 
 ```
 vectors/sequence-encoding-vector.json
-  sha256  8f31655e70e0af65056b7ffbf510ce1d0846e27e3bc777216af1a84be8b9cd48
-  bytes   33668
-  schema  rnk.sequence-encoding-vector.v1
-  cases   40
+  sha256  e2fd0fb459145a1afd69a15ce64c6f70eb62b04571a6b6e7fcf2b6f9a87300b1
+  bytes   84540
+  schema  rnk.sequence-encoding-vector.v2
+  cases   64
 ```
 
 ## How to consume it
