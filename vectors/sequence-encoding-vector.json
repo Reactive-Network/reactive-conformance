@@ -1,12 +1,22 @@
 {
-  "schema": "rnk.sequence-encoding-vector.v1",
-  "about": "The normative byte-level encoding vector for the RNK sequence certificate and logs tree. Forty cases. Every digest here is transcribed from the pinned construction document, never regenerated; a digest that appears to have moved is a finding, not a value to update. Two repositories compute these hashes: reactive-tornado (Go, the consensus side) and the Sequencer's certificate issuer (TypeScript). This file is the only artifact either side may treat as normative, and it is fetched, never copied.",
-  "sourceDocument": "abci/rnk/docs/sequence-encoding-construction.md, revision 4 (2026-08-21)",
-  "caseCount": 40,
+  "schema": "rnk.sequence-encoding-vector.v2",
+  "path": "abci/rnk/sequence_encoding_vector.json in reactive-tornado, published byte for byte to Reactive-Network/reactive-conformance at vectors/sequence-encoding-vector.json",
+  "regenerate": "The version-1 cases are never regenerated. The slicedCertificates section is regenerated, as a deliberate format change only, with: RNK_REGENERATE_SLICED_ENCODING_VECTOR=1 go test ./abci/rnk -count=1 -run '^TestTheSlicedCertificateEncodesAsTheVectorSays$'",
+  "slicedCaseShapes": {
+    "certificates": "Each version-2 (slice) certificate is an entry of the top-level certificates[] array named cert-sliced/<block>/<i>, carrying the version-1 fields exactly as the version-1 entries do (decimal strings for integers, 0x-hex for kind and hashes), then version \"2\", sliceIndex (decimal string), lastSlice (boolean) and firstLogOffset (decimal string), then preimageLength (168), certDigest, and the bytes it pins: preimage (168 bytes), signature (65 bytes, r || s || v with v the recovery id 0 or 1, by the published test key), storedRecord (preimage then signature, 233 bytes) and blockEncoding (its RLP list inside a block), then its content: receipts (the flatten cases' shape, {status, txHash, logs: [{address, topics, data}]}, in stored order) and leafHashes (each log's leaf under this entry's seqNumber), whose tree root is logsRoot and whose count is logCount, so the signature is over the content's root. A version-1 entry among them (another chain's whole block between the slices) carries none of the four version fields and a 159-byte preimage.",
+    "slicedCertificates.blocks": "{case, note, blockLogTotal, certificates}: one source block; certificates lists its entries' case names in certificates[] in sequence-number order (other chains' entries may sit between them); blockLogTotal is the last slice's firstLogOffset plus its logCount.",
+    "slicedCertificates.signatures": "{case, certificate, v, signature, record, recoveredSigner, verdict, reason}: certificate names the signed entry in certificates[]; signature is 65 bytes r || s || v; v repeats its last byte; record is the 233-byte stored record with this signature; recoveredSigner is the address the signature recovers over the entry's certDigest, or null where recovery is refused; verdict is VALID or INVALID, and reason is \"\", \"signature_encoding\" (v outside {0, 1} or high S) or \"signature\" (a valid encoding recovering another address).",
+    "slicedCertificates.encodings": "{case, note, blockEncoding, length, decode, wellformed}: a certificate's RLP list as it would sit in a block; decode is ok or refused (refused: not the shortest encoding); wellformed, where it decodes, is ok or refused by the certificate's own validity (Version 0 or 2; no slice field under Version 0; the version-2 rules).",
+    "slicedCertificates.malformedRecords": "{case, note, record, verdict}: a stored record the record decoder refuses before any signature is read; verdict is always \"malformed\".",
+    "slicedCertificates.constants": "certTag (ascii, hex, case), version, preimageLength 168, storedRecordLength 233, widestBlockEncodingLength 238."
+  },
+  "about": "The normative byte-level encoding vector for the RNK sequence certificate and logs tree. Forty version-1 cases, and the version-2 (sliced) certificate cases under slicedCertificates. Every version-1 digest here is transcribed from the pinned construction document, never regenerated; a digest that appears to have moved is a finding, not a value to update. Two repositories compute these hashes: reactive-tornado (Go, the consensus side) and the Sequencer's certificate issuer (TypeScript). This file is the only artifact either side may treat as normative, and it is fetched, never copied.",
+  "sourceDocument": "abci/rnk/docs/sequence-encoding-construction.md, revision 5 (2026-10-27); revision 4 (2026-08-21) for the version-1 cases",
+  "caseCount": 64,
   "layout": {
     "leaf": "leafTag(14 raw ASCII) | seqNumber(8 BE) | status(8 BE) | txHash(32) | address(20) | nTopics(4 BE) | topics(32 each) | lenData(4 BE) | data - total 90 + 32*nTopics + lenData bytes. The log INDEX is not a field.",
     "node": "nodeTag(14 raw ASCII) | left(32) | right(32) - 78 bytes",
-    "cert": "certTag(14 raw ASCII) | NetworkId(8 BE) | SeqNumber(8 BE) | Kind(1) | KeyId(4 BE) | ChainId(8 BE) | BlockHash(32) | ParentHash(32) | Number(8 BE) | Time(8 BE) | LogCount(4 BE) | LogsRoot(32) - 159 bytes, always",
+    "cert": "certTag(14 raw ASCII) | NetworkId(8 BE) | SeqNumber(8 BE) | Kind(1) | KeyId(4 BE) | ChainId(8 BE) | BlockHash(32) | ParentHash(32) | Number(8 BE) | Time(8 BE) | LogCount(4 BE) | LogsRoot(32) - 159 bytes for version 1 under rnk.seqcert.v1; version 2 appends SliceIndex(4 BE) | LastSlice(1) | FirstLogOffset(4 BE) under rnk.seqcert.v2, 168 bytes (slicedCertificates)",
     "tree": "RFC 6962 section 2.1, both base cases: MTH({}) = keccak256(\"\"); MTH({d0}) = leaf(d0); MTH(D[n]) = node(MTH(D[0:k]), MTH(D[k:n])) with k the largest power of two STRICTLY below n. No padding; n need not be a power of two. No interior node is applied at n = 1 and no root tag is applied.",
     "proof": "Deduplicated RFC 6962 section 2.1.1 audit paths. Node identity is the leaf interval [lo, hi), never (level, index). The table is transmitted in ascending canonical interval order (lo then hi); the verifier regenerates that list from LogCount and the carried indices and folds each leaf in RFC 6962's own order, which is NOT the table order.",
     "signature": "secp256k1 over certDigest, 65 bytes r || s || v, low-S, and v is the recovery id 0 or 1 - NOT the {27,28} most Ethereum tooling emits.",
@@ -685,6 +695,575 @@
       "logsRoot": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
       "preimageLength": 159,
       "certDigest": "0xcaf119688d33717aeddd01aa4a434c1f4c7b724b6c5d8d49a5ccf994289f2986"
+    },
+    {
+      "case": "cert-sliced/three-slices-of-one-block/0",
+      "networkId": "1597",
+      "seqNumber": "201",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "1",
+      "blockHash": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "parentHash": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+      "number": "21000000",
+      "time": "1755000000",
+      "logCount": "3",
+      "logsRoot": "0xf052c97fa9070137924f5a24f6550b01e74bf943a779fbfbe16b6b8df2aa1e13",
+      "version": "2",
+      "sliceIndex": "0",
+      "lastSlice": false,
+      "firstLogOffset": "0",
+      "preimageLength": 168,
+      "certDigest": "0xe371dc9f97bbc009f23f90f5bcf08d42b43e445cbb53923c7bf292371ab10829",
+      "preimage": "0x726e6b2e736571636572742e7632000000000000063d00000000000000c901000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000003f052c97fa9070137924f5a24f6550b01e74bf943a779fbfbe16b6b8df2aa1e13000000000000000000",
+      "signature": "0xb18d061c3af422eeb0288e149bd4a276c231a1d2663f5b67dbaee6bb7855c0161a75e4be406f6108cd465edb4ddd85263ca71379331c46aa0bcc9b02012f8b9200",
+      "storedRecord": "0x726e6b2e736571636572742e7632000000000000063d00000000000000c901000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000003f052c97fa9070137924f5a24f6550b01e74bf943a779fbfbe16b6b8df2aa1e13000000000000000000b18d061c3af422eeb0288e149bd4a276c231a1d2663f5b67dbaee6bb7855c0161a75e4be406f6108cd465edb4ddd85263ca71379331c46aa0bcc9b02012f8b9200",
+      "blockEncoding": "0xf8ba81c90182063d0701a0a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a0a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a28401406f4084689b2cc003a0f052c97fa9070137924f5a24f6550b01e74bf943a779fbfbe16b6b8df2aa1e13b841b18d061c3af422eeb0288e149bd4a276c231a1d2663f5b67dbaee6bb7855c0161a75e4be406f6108cd465edb4ddd85263ca71379331c46aa0bcc9b02012f8b920002",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000a17e01",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000A10A00",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000A10a01",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000a10100"
+              ],
+              "data": "0x01"
+            }
+          ]
+        },
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000a17e02",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000a10A02",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000a10200",
+                "0x0000000000000000000000000000000000000000000000000000000000a10201"
+              ],
+              "data": "0x0202"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0xa905c26de8acc9c245a767917952d7fdbe4690231a01686a313e81d34a7e95b8",
+        "0x274d5ee0d16ace79966c15163dd25635895016c7c8e264a53833e5f6b4016095",
+        "0x3609d78b25db139350e8866aa81aeb0e3f33231aeaabef23d17855ae45550359"
+      ]
+    },
+    {
+      "case": "cert-sliced/three-slices-of-one-block/1",
+      "networkId": "1597",
+      "seqNumber": "202",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "1",
+      "blockHash": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "parentHash": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+      "number": "21000000",
+      "time": "1755000000",
+      "logCount": "2",
+      "logsRoot": "0xaeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441",
+      "version": "2",
+      "sliceIndex": "1",
+      "lastSlice": false,
+      "firstLogOffset": "3",
+      "preimageLength": 168,
+      "certDigest": "0x57a440fbc1d4c82d7fe0c08c3d7f079957d331af500ada9779d3afe04f33b890",
+      "preimage": "0x726e6b2e736571636572742e7632000000000000063d00000000000000ca01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000002aeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441000000010000000003",
+      "signature": "0x842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f01",
+      "storedRecord": "0x726e6b2e736571636572742e7632000000000000063d00000000000000ca01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000002aeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441000000010000000003842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f01",
+      "blockEncoding": "0xf8bd81ca0182063d0701a0a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a0a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a28401406f4084689b2cc002a0aeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441b841842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f0102018003",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000a17e02",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000A10A03",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x030303"
+            }
+          ]
+        },
+        {
+          "status": 0,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000a17e03",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000a10A04",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000a10400"
+              ],
+              "data": "0x04040404"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0x7b96dfa5c748d6a7b5db2985a498264dd5587cfaf4a101e86dd6024b3ae5fd55",
+        "0xe488ea6dc24e76dfb4478a29c45d0bbb24cfb177686792e384806b7d536ec683"
+      ]
+    },
+    {
+      "case": "cert-sliced/three-slices-of-one-block/2",
+      "networkId": "1597",
+      "seqNumber": "203",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "1",
+      "blockHash": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "parentHash": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+      "number": "21000000",
+      "time": "1755000000",
+      "logCount": "4",
+      "logsRoot": "0x76fb5268ac8d5fdc5c1b518de342a164beacb687c877a00fd8213cde8ea51a53",
+      "version": "2",
+      "sliceIndex": "2",
+      "lastSlice": true,
+      "firstLogOffset": "5",
+      "preimageLength": 168,
+      "certDigest": "0x63661d6185a34c65f9f8d005c0fd84dae2ca0696f6236b83d9f6bdbd62641cf1",
+      "preimage": "0x726e6b2e736571636572742e7632000000000000063d00000000000000cb01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc00000000476fb5268ac8d5fdc5c1b518de342a164beacb687c877a00fd8213cde8ea51a53000000020100000005",
+      "signature": "0x5cc1bb6f746d7dcc98a564d0a13f6d770deb18afd7f70853c8324dd8eba61b9a3cc511ec0d1c7efb13b2468bbdf39f87fa4cdf2a05747d02f94af0ecab14a15300",
+      "storedRecord": "0x726e6b2e736571636572742e7632000000000000063d00000000000000cb01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc00000000476fb5268ac8d5fdc5c1b518de342a164beacb687c877a00fd8213cde8ea51a530000000201000000055cc1bb6f746d7dcc98a564d0a13f6d770deb18afd7f70853c8324dd8eba61b9a3cc511ec0d1c7efb13b2468bbdf39f87fa4cdf2a05747d02f94af0ecab14a15300",
+      "blockEncoding": "0xf8bd81cb0182063d0701a0a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a0a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a28401406f4084689b2cc004a076fb5268ac8d5fdc5c1b518de342a164beacb687c877a00fd8213cde8ea51a53b8415cc1bb6f746d7dcc98a564d0a13f6d770deb18afd7f70853c8324dd8eba61b9a3cc511ec0d1c7efb13b2468bbdf39f87fa4cdf2a05747d02f94af0ecab14a1530002020105",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000a17e04",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000A10a05",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000a10500",
+                "0x0000000000000000000000000000000000000000000000000000000000a10501"
+              ],
+              "data": "0x0505050505"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000A10a06",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x060606060606"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000A10A07",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000a10700"
+              ],
+              "data": "0x07070707070707"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000a10A08",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000a10800",
+                "0x0000000000000000000000000000000000000000000000000000000000a10801"
+              ],
+              "data": "0x0808080808080808"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0x1a70cfb070578de79417ad06c6146ae0d9dfb56d064549019c3b1d7d796b7930",
+        "0x51bb2216060a33a113b6dcede78600cddb5f66fe5cb1ef574896f84f86b27d76",
+        "0x46dab4533b0070d3fd9c2f61a71837992613894cf8c42835f701b35d7cb5d17c",
+        "0xccaf55cd57786954924d43a2100ab97b8d48f3f0c9459a7ac2b2c039433b312b"
+      ]
+    },
+    {
+      "case": "cert-sliced/three-slices-interleaved-with-another-chain/0",
+      "networkId": "1597",
+      "seqNumber": "301",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "1",
+      "blockHash": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "parentHash": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "number": "21000001",
+      "time": "1755000001",
+      "logCount": "3",
+      "logsRoot": "0xf09dec418bbf9b72da70d6e2feda661e7d8fd3dbb161d46eaef8de17f3e126e8",
+      "version": "2",
+      "sliceIndex": "0",
+      "lastSlice": false,
+      "firstLogOffset": "0",
+      "preimageLength": 168,
+      "certDigest": "0x2d18cad1dee4c4657b951ee344f114e06a2df38f7c0a61715a387a5bcc76d114",
+      "preimage": "0x726e6b2e736571636572742e7632000000000000063d000000000000012d01000000070000000000000001b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b20000000001406f4100000000689b2cc100000003f09dec418bbf9b72da70d6e2feda661e7d8fd3dbb161d46eaef8de17f3e126e8000000000000000000",
+      "signature": "0xd6a3642f4b9d46739f78c111a6c4d3f1989036f53f3b872560812baaceac35d26d8acd35c8976ea767306c627139e49c45c6dde6388418281182ddaa4c99a29700",
+      "storedRecord": "0x726e6b2e736571636572742e7632000000000000063d000000000000012d01000000070000000000000001b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b20000000001406f4100000000689b2cc100000003f09dec418bbf9b72da70d6e2feda661e7d8fd3dbb161d46eaef8de17f3e126e8000000000000000000d6a3642f4b9d46739f78c111a6c4d3f1989036f53f3b872560812baaceac35d26d8acd35c8976ea767306c627139e49c45c6dde6388418281182ddaa4c99a29700",
+      "blockEncoding": "0xf8bb82012d0182063d0701a0b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1a0b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b28401406f4184689b2cc103a0f09dec418bbf9b72da70d6e2feda661e7d8fd3dbb161d46eaef8de17f3e126e8b841d6a3642f4b9d46739f78c111a6c4d3f1989036f53f3b872560812baaceac35d26d8acd35c8976ea767306c627139e49c45c6dde6388418281182ddaa4c99a2970002",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000b17e01",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000B10A00",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000B10A01",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000b10100"
+              ],
+              "data": "0x01"
+            }
+          ]
+        },
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000b17e02",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000b10A02",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000b10200",
+                "0x0000000000000000000000000000000000000000000000000000000000b10201"
+              ],
+              "data": "0x0202"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0x0c600f220b6e0bed5a0578a6674021c5ba28ec0a8a36170457213175d63cfc7b",
+        "0xb8915fa677e9648fd482f785809aed3cc40b7d70916b7628528b7bd36d4067bc",
+        "0x4372301b59dd586c8f886557f0d1992391c2f0e38c4d8dd8373e135725632718"
+      ]
+    },
+    {
+      "case": "cert-sliced/three-slices-interleaved-with-another-chain/1",
+      "networkId": "1597",
+      "seqNumber": "302",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "2",
+      "blockHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+      "parentHash": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+      "number": "900",
+      "time": "1755000900",
+      "logCount": "1",
+      "logsRoot": "0x3655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9",
+      "preimageLength": 159,
+      "certDigest": "0x8260e2b834456f2a024536acbd84bf544143515e889219aee4aa894450dce979",
+      "preimage": "0x726e6b2e736571636572742e7631000000000000063d000000000000012e01000000070000000000000002c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2000000000000038400000000689b3044000000013655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9",
+      "signature": "0x127e34a7e94d2e05c3e77c90aa8c297efee440b3d725f86bce2344cf378f1d70578a36ed0c929f796ea2698271499bf69f51539bdd261df71a8294f6bbef3ec701",
+      "storedRecord": "0x726e6b2e736571636572742e7631000000000000063d000000000000012e01000000070000000000000002c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2000000000000038400000000689b3044000000013655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9127e34a7e94d2e05c3e77c90aa8c297efee440b3d725f86bce2344cf378f1d70578a36ed0c929f796ea2698271499bf69f51539bdd261df71a8294f6bbef3ec701",
+      "blockEncoding": "0xf8b882012e0182063d0702a0c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1a0c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c282038484689b304401a03655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9b841127e34a7e94d2e05c3e77c90aa8c297efee440b3d725f86bce2344cf378f1d70578a36ed0c929f796ea2698271499bf69f51539bdd261df71a8294f6bbef3ec701",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000c17e01",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000c10a00",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0x3655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9"
+      ]
+    },
+    {
+      "case": "cert-sliced/three-slices-interleaved-with-another-chain/2",
+      "networkId": "1597",
+      "seqNumber": "303",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "1",
+      "blockHash": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "parentHash": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "number": "21000001",
+      "time": "1755000001",
+      "logCount": "2",
+      "logsRoot": "0x2f568a3efdcf191592a4813794e1e82972fc94871f7c648774ae09757d08e14a",
+      "version": "2",
+      "sliceIndex": "1",
+      "lastSlice": false,
+      "firstLogOffset": "3",
+      "preimageLength": 168,
+      "certDigest": "0x47a7a132c0a7ccb5d39e733524a3a41cd7082b9bd59e3b9173d7b4a8339e4c3f",
+      "preimage": "0x726e6b2e736571636572742e7632000000000000063d000000000000012f01000000070000000000000001b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b20000000001406f4100000000689b2cc1000000022f568a3efdcf191592a4813794e1e82972fc94871f7c648774ae09757d08e14a000000010000000003",
+      "signature": "0x3887679adf5fe5d556e3db9ba80a9c1e1c6e1f05446febfa604cc706d4116b0777ecd44372701161db5a30b3902c378645c47442ef6b97bda92e6c1df5b2d2cd00",
+      "storedRecord": "0x726e6b2e736571636572742e7632000000000000063d000000000000012f01000000070000000000000001b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b20000000001406f4100000000689b2cc1000000022f568a3efdcf191592a4813794e1e82972fc94871f7c648774ae09757d08e14a0000000100000000033887679adf5fe5d556e3db9ba80a9c1e1c6e1f05446febfa604cc706d4116b0777ecd44372701161db5a30b3902c378645c47442ef6b97bda92e6c1df5b2d2cd00",
+      "blockEncoding": "0xf8be82012f0182063d0701a0b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1a0b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b28401406f4184689b2cc102a02f568a3efdcf191592a4813794e1e82972fc94871f7c648774ae09757d08e14ab8413887679adf5fe5d556e3db9ba80a9c1e1c6e1f05446febfa604cc706d4116b0777ecd44372701161db5a30b3902c378645c47442ef6b97bda92e6c1df5b2d2cd0002018003",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000b17e02",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000B10A03",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x030303"
+            }
+          ]
+        },
+        {
+          "status": 0,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000b17e03",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000b10a04",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000b10400"
+              ],
+              "data": "0x04040404"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0xbfd7263eec4dfe3b957cd447d13bbd1f7ae14a3ffdda44a7971caf80e087fb1a",
+        "0x352229de9044ef19945423baeae563fa8e8b1e7ee151f9eeb54e0d9fa0b2c7ae"
+      ]
+    },
+    {
+      "case": "cert-sliced/three-slices-interleaved-with-another-chain/3",
+      "networkId": "1597",
+      "seqNumber": "304",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "2",
+      "blockHash": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+      "parentHash": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "number": "901",
+      "time": "1755000901",
+      "logCount": "2",
+      "logsRoot": "0x0f2668cfe73a874cbed4b43b9215dcc5d768f3df20a2c77affb599f15edc5a03",
+      "preimageLength": 159,
+      "certDigest": "0x0f76aca8b78a7d43812ca678223f843db51fc6ea9803881f0cf7b57e19354e82",
+      "preimage": "0x726e6b2e736571636572742e7631000000000000063d000000000000013001000000070000000000000002d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2000000000000038500000000689b3045000000020f2668cfe73a874cbed4b43b9215dcc5d768f3df20a2c77affb599f15edc5a03",
+      "signature": "0xfd312d49cffd9e67d1a01ee1fa33da6c90a712aa2a2614b6dd213f6d5e39611610b01ac61d7ad6864f6c381193ac4901a897e660119252747ae9040cc20769ac00",
+      "storedRecord": "0x726e6b2e736571636572742e7631000000000000063d000000000000013001000000070000000000000002d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2000000000000038500000000689b3045000000020f2668cfe73a874cbed4b43b9215dcc5d768f3df20a2c77affb599f15edc5a03fd312d49cffd9e67d1a01ee1fa33da6c90a712aa2a2614b6dd213f6d5e39611610b01ac61d7ad6864f6c381193ac4901a897e660119252747ae9040cc20769ac00",
+      "blockEncoding": "0xf8b88201300182063d0702a0d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1a0d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d282038584689b304502a00f2668cfe73a874cbed4b43b9215dcc5d768f3df20a2c77affb599f15edc5a03b841fd312d49cffd9e67d1a01ee1fa33da6c90a712aa2a2614b6dd213f6d5e39611610b01ac61d7ad6864f6c381193ac4901a897e660119252747ae9040cc20769ac00",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000d17e01",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000d10A00",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x"
+            }
+          ]
+        },
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000d17e02",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000D10a01",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000d10100"
+              ],
+              "data": "0x01"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0x6b2a29384913a4fbff258d737a2bd6fc7769380e5a3551987da72ead18798cb9",
+        "0x0239d887026782ce393b8d3d2f50b751ad0472156647bd705906b79fa2cb8bfb"
+      ]
+    },
+    {
+      "case": "cert-sliced/three-slices-interleaved-with-another-chain/4",
+      "networkId": "1597",
+      "seqNumber": "305",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "1",
+      "blockHash": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "parentHash": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "number": "21000001",
+      "time": "1755000001",
+      "logCount": "4",
+      "logsRoot": "0xf11974ae491041591705107425cbab56f594d515b44a18c487ee9a75b7011aaf",
+      "version": "2",
+      "sliceIndex": "2",
+      "lastSlice": true,
+      "firstLogOffset": "5",
+      "preimageLength": 168,
+      "certDigest": "0xbe41a7037f64d2fb5dda64bae17414859b3f635faab16741345c942989fa5992",
+      "preimage": "0x726e6b2e736571636572742e7632000000000000063d000000000000013101000000070000000000000001b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b20000000001406f4100000000689b2cc100000004f11974ae491041591705107425cbab56f594d515b44a18c487ee9a75b7011aaf000000020100000005",
+      "signature": "0xdf2c097d5c1a81d9c51429f1c97a125ebfa3c19fdacf73b854aaf5d5352ceb3700ef1417cf8a5bece0297fb9278d51ddea4f37db97346acd331e7afdebb73f4800",
+      "storedRecord": "0x726e6b2e736571636572742e7632000000000000063d000000000000013101000000070000000000000001b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b20000000001406f4100000000689b2cc100000004f11974ae491041591705107425cbab56f594d515b44a18c487ee9a75b7011aaf000000020100000005df2c097d5c1a81d9c51429f1c97a125ebfa3c19fdacf73b854aaf5d5352ceb3700ef1417cf8a5bece0297fb9278d51ddea4f37db97346acd331e7afdebb73f4800",
+      "blockEncoding": "0xf8be8201310182063d0701a0b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1a0b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b28401406f4184689b2cc104a0f11974ae491041591705107425cbab56f594d515b44a18c487ee9a75b7011aafb841df2c097d5c1a81d9c51429f1c97a125ebfa3c19fdacf73b854aaf5d5352ceb3700ef1417cf8a5bece0297fb9278d51ddea4f37db97346acd331e7afdebb73f480002020105",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000b17e04",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000B10A05",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000b10500",
+                "0x0000000000000000000000000000000000000000000000000000000000b10501"
+              ],
+              "data": "0x0505050505"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000b10A06",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x060606060606"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000b10a07",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000b10700"
+              ],
+              "data": "0x07070707070707"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000B10a08",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000b10800",
+                "0x0000000000000000000000000000000000000000000000000000000000b10801"
+              ],
+              "data": "0x0808080808080808"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0x1895cb592bc6446d535b64018eda8391264a918052102fff3f10eeb70f8e6b87",
+        "0xbbfc968549cc933a4250c72da7a0a150e6e09ce7657ea678579666d2bd11932b",
+        "0x2c18104c7723f944066811768e7699161e2bca5618d8cd27091ad7385986a131",
+        "0xf0bc1562fda2a28843f61aae8df8295f3915ef89ba8d5a05c91c117ae49e6b1e"
+      ]
+    },
+    {
+      "case": "cert-sliced/log-less-first-slice/0",
+      "networkId": "1597",
+      "seqNumber": "401",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "1",
+      "blockHash": "0xe1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "parentHash": "0xe2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+      "number": "21000002",
+      "time": "1755000002",
+      "logCount": "0",
+      "logsRoot": "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470",
+      "version": "2",
+      "sliceIndex": "0",
+      "lastSlice": false,
+      "firstLogOffset": "0",
+      "preimageLength": 168,
+      "certDigest": "0x7ae316819e9327d15c352d45e9ae84cc5971cc4e32faca8dc7cd72b1a862b2b3",
+      "preimage": "0x726e6b2e736571636572742e7632000000000000063d000000000000019101000000070000000000000001e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e20000000001406f4200000000689b2cc200000000c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470000000000000000000",
+      "signature": "0x8977ed92ca6a02a0dd891bb032861c7aa9b85710ef315d31dfb79609ccbb891122cc803a8d269f0fb150c72e70c3b2d69a5b1257187bd38d728992a391e3a8e701",
+      "storedRecord": "0x726e6b2e736571636572742e7632000000000000063d000000000000019101000000070000000000000001e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e20000000001406f4200000000689b2cc200000000c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a4700000000000000000008977ed92ca6a02a0dd891bb032861c7aa9b85710ef315d31dfb79609ccbb891122cc803a8d269f0fb150c72e70c3b2d69a5b1257187bd38d728992a391e3a8e701",
+      "blockEncoding": "0xf8bb8201910182063d0701a0e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1a0e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e28401406f4284689b2cc280a0c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470b8418977ed92ca6a02a0dd891bb032861c7aa9b85710ef315d31dfb79609ccbb891122cc803a8d269f0fb150c72e70c3b2d69a5b1257187bd38d728992a391e3a8e70102",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000e17e01",
+          "logs": []
+        },
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000e17e02",
+          "logs": []
+        }
+      ],
+      "leafHashes": []
+    },
+    {
+      "case": "cert-sliced/log-less-first-slice/1",
+      "networkId": "1597",
+      "seqNumber": "402",
+      "kind": "0x01",
+      "keyId": "7",
+      "chainId": "1",
+      "blockHash": "0xe1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "parentHash": "0xe2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+      "number": "21000002",
+      "time": "1755000002",
+      "logCount": "2",
+      "logsRoot": "0x3a4d93c5fbcfae2f67b245b67a8a32d16ad8eaef4e390eb2788b428972c1b870",
+      "version": "2",
+      "sliceIndex": "1",
+      "lastSlice": true,
+      "firstLogOffset": "0",
+      "preimageLength": 168,
+      "certDigest": "0x0449172a038ffa85fc86257e3a169a88c35962031f6f85c6336f705cd3c2769e",
+      "preimage": "0x726e6b2e736571636572742e7632000000000000063d000000000000019201000000070000000000000001e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e20000000001406f4200000000689b2cc2000000023a4d93c5fbcfae2f67b245b67a8a32d16ad8eaef4e390eb2788b428972c1b870000000010100000000",
+      "signature": "0x67884de931c65c496df4ae3d27fea220d2abde06e0ccef490a863f49218626c5261e8d66aebdc971b2219ffd2f358c8cd56d0138c154a3aba1edaf2c0bbef6af00",
+      "storedRecord": "0x726e6b2e736571636572742e7632000000000000063d000000000000019201000000070000000000000001e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e20000000001406f4200000000689b2cc2000000023a4d93c5fbcfae2f67b245b67a8a32d16ad8eaef4e390eb2788b428972c1b87000000001010000000067884de931c65c496df4ae3d27fea220d2abde06e0ccef490a863f49218626c5261e8d66aebdc971b2219ffd2f358c8cd56d0138c154a3aba1edaf2c0bbef6af00",
+      "blockEncoding": "0xf8bd8201920182063d0701a0e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1a0e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e28401406f4284689b2cc202a03a4d93c5fbcfae2f67b245b67a8a32d16ad8eaef4e390eb2788b428972c1b870b84167884de931c65c496df4ae3d27fea220d2abde06e0ccef490a863f49218626c5261e8d66aebdc971b2219ffd2f358c8cd56d0138c154a3aba1edaf2c0bbef6af00020101",
+      "receipts": [
+        {
+          "status": 1,
+          "txHash": "0x0000000000000000000000000000000000000000000000000000000000e17e03",
+          "logs": [
+            {
+              "address": "0x0000000000000000000000000000000000E10a00",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+              ],
+              "data": "0x"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000E10a01",
+              "topics": [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                "0x0000000000000000000000000000000000000000000000000000000000e10100"
+              ],
+              "data": "0x01"
+            }
+          ]
+        }
+      ],
+      "leafHashes": [
+        "0x1ac3bfa859ceb30c1d8452e8ce600a32d10ab5f4b34237394f4ac32fb3ee42fa",
+        "0xe47fa85a193fa6df863de3dfb434a3590b3c5f66a48851ed4a67461294a8e2bc"
+      ]
     }
   ],
   "signatures": {
@@ -747,5 +1326,160 @@
       "v": "0x1b",
       "why": "Deliberately absent. v = 27 is invalid under BOTH conventions - a {27,28} verifier maps it to recovery id 0, which recovers a non-issuer - so a vector that pinned it as invalid would be passed by an implementation on either convention. Only the member that corresponds to the TRUE recovery id discriminates, which for this digest is 28."
     }
+  },
+  "slicedCertificates": {
+    "about": "Version-2 certificates: one slice of a source block certified in slices (source_blocks_certified_in_slices, ADR-011). The preimage is version 1's 159 bytes under the tag rnk.seqcert.v2, then SliceIndex(4 BE) | LastSlice(1, 0x00 or 0x01) | FirstLogOffset(4 BE): 168 bytes; the stored record is the preimage and the 65-byte signature, 233 bytes. Inside a block a certificate is an RLP list whose four tail items (Version, SliceIndex, LastSlice, FirstLogOffset) are written up to the last non-zero one and nowhere else; a version-1 certificate writes none. These cases are generated (see regenerate), unlike the version-1 cases above them, by builders that assemble the bytes from the layout and not from either side's production encoder. The certificates themselves are entries of the top-level certificates[] array, named cert-sliced/...; the case shapes are stated in the file's header, under slicedCaseShapes.",
+    "path": "abci/rnk/sequence_encoding_vector.json, key slicedCertificates",
+    "regenerate": "RNK_REGENERATE_SLICED_ENCODING_VECTOR=1 go test ./abci/rnk -count=1 -run '^TestTheSlicedCertificateEncodesAsTheVectorSays$'",
+    "constants": {
+      "certTag": {
+        "ascii": "rnk.seqcert.v2",
+        "hex": "0x726e6b2e736571636572742e7632",
+        "case": "tag/cert-v2"
+      },
+      "version": "2",
+      "preimageLength": 168,
+      "storedRecordLength": 233,
+      "widestBlockEncodingLength": 238
+    },
+    "blocks": [
+      {
+        "case": "slice/three-slices-of-one-block",
+        "note": "One source block in three slices at consecutive numbers: indices 0, 1, 2, offsets 0, 3, 5 (each the previous offset plus its log count), the last flagged; the block's log total, 9, is the last slice's offset plus its count. The cut between the first and second slice splits a receipt: both halves repeat its status and transaction hash, and each leaf binds its own slice's sequence number. The second slice carries a failed receipt's log.",
+        "blockLogTotal": "9",
+        "certificates": [
+          "cert-sliced/three-slices-of-one-block/0",
+          "cert-sliced/three-slices-of-one-block/1",
+          "cert-sliced/three-slices-of-one-block/2"
+        ]
+      },
+      {
+        "case": "slice/three-slices-interleaved-with-another-chain",
+        "note": "The same shape with another chain's whole blocks, version-1 certificates, at the numbers between the slices: a block's slices are monotone in number, not consecutive, and slice_chain reads the next certificate of the same block, so this range is admitted.",
+        "blockLogTotal": "9",
+        "certificates": [
+          "cert-sliced/three-slices-interleaved-with-another-chain/0",
+          "cert-sliced/three-slices-interleaved-with-another-chain/1",
+          "cert-sliced/three-slices-interleaved-with-another-chain/2",
+          "cert-sliced/three-slices-interleaved-with-another-chain/3",
+          "cert-sliced/three-slices-interleaved-with-another-chain/4"
+        ]
+      },
+      {
+        "case": "slice/log-less-first-slice",
+        "note": "A first slice of receipts with no logs, closed by the byte bound: its count is 0 and its root the empty tree's, so slice 1 honestly sits at offset 0. Index 0 implies offset 0; the converse is not a rule.",
+        "blockLogTotal": "2",
+        "certificates": [
+          "cert-sliced/log-less-first-slice/0",
+          "cert-sliced/log-less-first-slice/1"
+        ]
+      }
+    ],
+    "signatures": [
+      {
+        "case": "sig-v2/middle-slice-valid",
+        "certificate": "cert-sliced/three-slices-of-one-block/1",
+        "v": "0x01",
+        "signature": "0x842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f01",
+        "record": "0x726e6b2e736571636572742e7632000000000000063d00000000000000ca01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000002aeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441000000010000000003842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f01",
+        "recoveredSigner": "0xfff0C37702e1Ac61A477Bb38feEC4ccE30914b3e",
+        "verdict": "VALID",
+        "reason": ""
+      },
+      {
+        "case": "sig-v2/middle-slice-recovery-id-in-the-27-28-convention",
+        "certificate": "cert-sliced/three-slices-of-one-block/1",
+        "v": "0x1c",
+        "signature": "0x842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f1c",
+        "record": "0x726e6b2e736571636572742e7632000000000000063d00000000000000ca01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000002aeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441000000010000000003842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f1c",
+        "recoveredSigner": null,
+        "verdict": "INVALID",
+        "reason": "signature_encoding"
+      },
+      {
+        "case": "sig-v2/middle-slice-recovery-id-flipped",
+        "certificate": "cert-sliced/three-slices-of-one-block/1",
+        "v": "0x00",
+        "signature": "0x842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f00",
+        "record": "0x726e6b2e736571636572742e7632000000000000063d00000000000000ca01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000002aeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441000000010000000003842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f00",
+        "recoveredSigner": "0x6613c8E30D668AF4917ED16fd8752960F2f7F98F",
+        "verdict": "INVALID",
+        "reason": "signature"
+      }
+    ],
+    "encodings": [
+      {
+        "case": "encoding/first-slice-canonical",
+        "note": "A first slice: Version 2 is written; SliceIndex 0, LastSlice false and FirstLogOffset 0 are omitted, the tail ending at its last non-zero item.",
+        "blockEncoding": "0xf8ba81c90182063d0701a0a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a0a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a28401406f4084689b2cc003a0f052c97fa9070137924f5a24f6550b01e74bf943a779fbfbe16b6b8df2aa1e13b841b18d061c3af422eeb0288e149bd4a276c231a1d2663f5b67dbaee6bb7855c0161a75e4be406f6108cd465edb4ddd85263ca71379331c46aa0bcc9b02012f8b920002",
+        "length": 188,
+        "decode": "ok",
+        "wellformed": "ok"
+      },
+      {
+        "case": "encoding/widest-v2",
+        "note": "Every field at its type's maximum, Version 255 included: 238 bytes, the width the derived cap prices a version-2 certificate at. It decodes; cert_wellformed refuses it (Version 255).",
+        "blockEncoding": "0xf8ec88ffffffffffffffff81ff88ffffffffffffffff84ffffffff88ffffffffffffffffa0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff88ffffffffffffffff88ffffffffffffffff84ffffffffa0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffb841ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff81ff84ffffffff0184ffffffff",
+        "length": 238,
+        "decode": "ok",
+        "wellformed": "refused"
+      },
+      {
+        "case": "encoding/v1-explicit-zero-tail",
+        "note": "A version-1 certificate followed by an explicit zero Version: not the shortest encoding, refused at decode. The base binary refuses it as well, for too many elements.",
+        "blockEncoding": "0xf8b982012e0182063d0702a0c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1a0c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c282038484689b304401a03655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9b841127e34a7e94d2e05c3e77c90aa8c297efee440b3d725f86bce2344cf378f1d70578a36ed0c929f796ea2698271499bf69f51539bdd261df71a8294f6bbef3ec70180",
+        "length": 187,
+        "decode": "refused",
+        "wellformed": ""
+      },
+      {
+        "case": "encoding/version-0-with-offset",
+        "note": "Version 0 (written as zero because a later item is not) with FirstLogOffset 7: canonical, so it decodes; cert_wellformed refuses a slice field under version 1 at every height.",
+        "blockEncoding": "0xf8bc82012e0182063d0702a0c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1a0c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c282038484689b304401a03655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9b841127e34a7e94d2e05c3e77c90aa8c297efee440b3d725f86bce2344cf378f1d70578a36ed0c929f796ea2698271499bf69f51539bdd261df71a8294f6bbef3ec70180808007",
+        "length": 190,
+        "decode": "ok",
+        "wellformed": "refused"
+      },
+      {
+        "case": "encoding/version-1",
+        "note": "Version 1 names no layout: it decodes and cert_wellformed refuses it at every height.",
+        "blockEncoding": "0xf8b982012e0182063d0702a0c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1a0c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c282038484689b304401a03655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9b841127e34a7e94d2e05c3e77c90aa8c297efee440b3d725f86bce2344cf378f1d70578a36ed0c929f796ea2698271499bf69f51539bdd261df71a8294f6bbef3ec70101",
+        "length": 187,
+        "decode": "ok",
+        "wellformed": "refused"
+      }
+    ],
+    "malformedRecords": [
+      {
+        "case": "record/v2-tag-at-v1-length",
+        "note": "224 bytes under the version-2 tag.",
+        "record": "0x726e6b2e736571636572742e7632000000000000063d000000000000012e01000000070000000000000002c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2000000000000038400000000689b3044000000013655626478c1fcc98635587784a7d83dc17897a3992868c53dbf528854e0b2b9127e34a7e94d2e05c3e77c90aa8c297efee440b3d725f86bce2344cf378f1d70578a36ed0c929f796ea2698271499bf69f51539bdd261df71a8294f6bbef3ec701",
+        "verdict": "malformed"
+      },
+      {
+        "case": "record/v1-tag-at-v2-length",
+        "note": "233 bytes under the version-1 tag.",
+        "record": "0x726e6b2e736571636572742e7631000000000000063d00000000000000ca01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000002aeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441000000010000000003842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f01",
+        "verdict": "malformed"
+      },
+      {
+        "case": "record/last-slice-byte-0x02",
+        "note": "The flag byte, offset 163, is 0x00 or 0x01.",
+        "record": "0x726e6b2e736571636572742e7632000000000000063d00000000000000ca01000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000002aeb449d9921f27aa0fef32d1f8046839df691359b619a56bdb2dd383e211a441000000010200000003842f9e1df9020741c8f447013b1c17fdca55325b6a84c692b20955f12d6100893c7faa5198a9a226b8844e58d5d378fd46ced01679f9ce470c7223845b9da89f01",
+        "verdict": "malformed"
+      },
+      {
+        "case": "record/first-slice-flagged-last",
+        "note": "SliceIndex 0 with LastSlice 1: a one-slice block is version 1.",
+        "record": "0x726e6b2e736571636572742e7632000000000000063d00000000000000c901000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000003f052c97fa9070137924f5a24f6550b01e74bf943a779fbfbe16b6b8df2aa1e13000000000100000000b18d061c3af422eeb0288e149bd4a276c231a1d2663f5b67dbaee6bb7855c0161a75e4be406f6108cd465edb4ddd85263ca71379331c46aa0bcc9b02012f8b9200",
+        "verdict": "malformed"
+      },
+      {
+        "case": "record/offset-at-index-0",
+        "note": "A first slice at a non-zero offset.",
+        "record": "0x726e6b2e736571636572742e7632000000000000063d00000000000000c901000000070000000000000001a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a20000000001406f4000000000689b2cc000000003f052c97fa9070137924f5a24f6550b01e74bf943a779fbfbe16b6b8df2aa1e13000000000000000003b18d061c3af422eeb0288e149bd4a276c231a1d2663f5b67dbaee6bb7855c0161a75e4be406f6108cd465edb4ddd85263ca71379331c46aa0bcc9b02012f8b9200",
+        "verdict": "malformed"
+      }
+    ]
   }
 }
